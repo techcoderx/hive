@@ -727,7 +727,7 @@ namespace graphene { namespace net {
         node_id_t originating_peer;
         node_id_t originating_peer_key;
         fc::time_point submitted_time;
-        fc::time_point validated_time;
+        fc::time_point validated_time = fc::time_point();
         fc::exception_ptr error;
         bool relay = true;
         bool ignored = false;
@@ -11652,7 +11652,11 @@ namespace graphene { namespace net {
   int64_t raw_realtime_microseconds()
   {
     timespec now;
+#ifdef __APPLE__
+    clock_gettime(CLOCK_REALTIME, &now);
+#else
     syscall(SYS_clock_gettime, CLOCK_REALTIME, &now);
+#endif
     return int64_t(now.tv_sec) * 1000000 + now.tv_nsec / 1000;
   }
 
