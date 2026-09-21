@@ -15,6 +15,7 @@
 #include <hive/chain/external_storage/comments_handler_ptr.hpp>
 #include <hive/chain/external_storage/comment.hpp>
 #include <hive/chain/util/balance.hpp>
+#include <hive/chain/util/atomic_shared_ptr.hpp>
 
 #include <hive/protocol/hardfork.hpp>
 #include <hive/protocol/block_header.hpp>
@@ -845,7 +846,7 @@ namespace chain {
       std::mutex                                               _transaction_release_mutex;
       transaction_release_callback                             _transaction_release;
       // read without the state lock, e.g. by p2p and block_api through single_block_storage::head_block()
-      std::atomic<std::shared_ptr<full_block_type>> cached_lib;
+      atomic_shared_ptr<full_block_type> cached_lib;
 
       void on_segment_remapped() override;
       void on_undo() override;
