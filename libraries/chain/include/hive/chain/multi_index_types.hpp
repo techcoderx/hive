@@ -8,6 +8,7 @@
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index/hashed_index.hpp>
 
+#include <boost/iterator/reverse_iterator.hpp>
 #include <boost/mpl/vector.hpp>
 #include <type_traits>
 #include <typeinfo>

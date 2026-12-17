@@ -21,6 +21,8 @@
 #include <boost/core/demangle.hpp>
 #include <boost/mpl/vector.hpp>
 #include <boost/mpl/for_each.hpp>
+#include <boost/mpl/transform.hpp>
+#include <boost/type_traits/add_pointer.hpp>
 
 namespace hive { namespace chain { namespace util {
 

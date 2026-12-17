@@ -1,6 +1,7 @@
 #pragma once
 
 #include <boost/mpl/size.hpp>
+#include <boost/mp11/list.hpp>
 #include <boost/tuple/tuple.hpp>
 
 #include <cstddef>
@@ -9,6 +10,14 @@
 #include <utility>
 
 namespace chainbase { namespace index_keys {
+
+  /// Boost.MultiIndex exposes the list of index types as an MPL sequence up to Boost 1.91 and as an
+  /// mp11 list from Boost 1.92 on, so count its elements either way.
+  template< typename TypeList >
+  struct index_list_size : boost::mpl::size< TypeList > {};
+
+  template< typename... T >
+  struct index_list_size< boost::mp11::mp_list< T... > > : std::integral_constant< std::size_t, sizeof...( T ) > {};
 
   template< typename T, typename = void >
   struct is_composite_key_extractor : std::false_type {};
@@ -34,6 +43,9 @@ namespace chainbase { namespace index_keys {
   template< typename Value, typename Cons >
   struct key_extractor_list_snapshot;
 
+  template< typename Value, typename ExtractorTuple >
+  struct key_extractor_tuple_snapshot;
+
   /// Copy of the key one extractor takes from an element; composite keys become a std::tuple of their member keys.
   template< typename Value, typename KeyFromValue, bool Composite = is_composite_key_extractor< KeyFromValue >::value >
   struct key_snapshot
@@ -47,11 +59,38 @@ namespace chainbase { namespace index_keys {
   template< typename Value, typename KeyFromValue >
   struct key_snapshot< Value, KeyFromValue, true >
   {
-    using members = key_extractor_list_snapshot< Value, typename KeyFromValue::key_extractor_tuple::inherited >;
+    using members = key_extractor_tuple_snapshot< Value, typename KeyFromValue::key_extractor_tuple >;
     using type = typename members::type;
     static constexpr bool supported = members::supported;
 
     static type take( const KeyFromValue& extractor, const Value& v ) { return members::take( extractor.key_extractors(), v ); }
+  };
+
+  /// Walks the extractors of a composite_key. From Boost 1.92 on they are handed as a std::tuple; before that a
+  /// boost::tuple, whose underlying boost::tuples::cons list is its `inherited` member.
+  template< typename Value, typename... Extractors >
+  struct key_extractor_tuple_snapshot< Value, std::tuple< Extractors... > >
+  {
+    using type = std::tuple< typename key_snapshot< Value, Extractors >::type... >;
+    static constexpr bool supported = ( key_snapshot< Value, Extractors >::supported && ... );
+
+    static type take( const std::tuple< Extractors... >& extractors, const Value& v )
+    {
+      return std::apply( [&]( const Extractors&... e )
+        {
+          return type( key_snapshot< Value, Extractors >::take( e, v )... );
+        }, extractors );
+    }
+  };
+
+  template< typename Value, typename ExtractorTuple >
+  struct key_extractor_tuple_snapshot
+  {
+    using members = key_extractor_list_snapshot< Value, typename ExtractorTuple::inherited >;
+    using type = typename members::type;
+    static constexpr bool supported = members::supported;
+
+    static type take( const ExtractorTuple& extractors, const Value& v ) { return members::take( extractors, v ); }
   };
 
   /// Walks the boost::tuples::cons list of a composite_key's extractors.
@@ -90,7 +129,7 @@ namespace chainbase { namespace index_keys {
     * equivalent (same position for ordered indexes, same hash and equality for hashed ones).
     */
   template< typename Value, typename MultiIndexType,
-    typename Indexes = std::make_index_sequence< boost::mpl::size< typename MultiIndexType::index_type_list >::value > >
+    typename Indexes = std::make_index_sequence< index_list_size< typename MultiIndexType::index_type_list >::value > >
   class index_key_snapshot;
 
   template< typename Value, typename MultiIndexType, std::size_t... I >
